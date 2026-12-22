@@ -89,11 +89,15 @@ Contrast, a visible focus ring and an announced loading state (`role="status"`) 
 - **Tenant isolation is explicit.** Owner queries use the session's `organizationId`; staff queries use both `organizationId` and `eventId`, and the export route rejects a staff member asking for another event. A tampered ID returns "not found" or 403, not another tenant's data.
 - **Audit rows survive guest deletion.** Each access log stores a guest-name snapshot and nulls the foreign key instead of cascading, so the history is not erased when a guest is removed.
 - **Revocable staff sessions.** Regenerating a code or deactivating a helper bumps a per-staff session version; tokens issued before that moment stop working immediately.
-- **Repeated logins are throttled.** Five failed organizer passwords or eight failed staff codes within ten minutes return a retry message, and a successful login clears the counter. The in-process map is a speed bump; a multi-instance deploy would move it to Redis.
+- **Repeated logins are throttled.** Five failed organizer passwords per account or eight failed staff-code attempts per source address within ten minutes return a retry message, and a successful login clears the counter. The in-process map is a speed bump; a multi-instance deploy would move it to Redis.
 - **Live without WebSocket infrastructure.** The dashboard polls a small, session-protected route every 3 seconds. It pauses while the tab is hidden and keeps the initial render server-side.
 - **Seat state is derived, never duplicated.** Every chair is a row; a table is full when all its chairs are occupied. The client updates the UI immediately (red chair, red table) and the server persists each click.
 - **The same login serves different roles.** `/staff/event/[id]` reads the member's `canCheckIn`: door and coordination see the check-in console; kitchen, music and decoration see their personal schedule.
 - **Codes are generated from an unambiguous alphabet** (`ABCDEFGHJKLMNPQRSTUVWXYZ23456789`) to avoid `O/0` and `I/1` mistakes at the door.
+
+## Security audit
+
+The static application security review of 2026-12-22 is published in [`docs/auditoria/2026-12-22-informe.md`](docs/auditoria/2026-12-22-informe.md), with the reusable template in [`docs/auditoria/PLANTILLA-INFORME.md`](docs/auditoria/PLANTILLA-INFORME.md). It found one medium issue — the public demo was writable from a staff session — and one low issue in the staff-code throttle, both fixed with regression tests. The public demo is read-only again for every role.
 
 ## Tech stack
 
