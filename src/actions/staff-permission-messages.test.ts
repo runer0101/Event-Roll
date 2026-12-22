@@ -17,7 +17,14 @@ vi.mock('@/lib/queries/guests', () => ({
   searchGuestsForStaff: mocks.searchGuestsForStaff,
 }))
 vi.mock('@/lib/prisma', () => ({
-  default: { guest: { findFirst: mocks.guestFindFirst } },
+  default: {
+    guest: { findFirst: mocks.guestFindFirst },
+    // A staff session from a real (non-demo) organization: the demo check
+    // resolves the owner through the organization row.
+    organization: {
+      findUnique: vi.fn().mockResolvedValue({ owner: { email: 'carla@ejemplo.com' } }),
+    },
+  },
 }))
 // The real resolver: this suite pins the message every adopter returns.
 vi.mock('@/lib/session', async () => {

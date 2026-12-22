@@ -4,6 +4,7 @@ import { revalidateEvent } from '@/lib/revalidate'
 import { auth } from '@/auth'
 import prisma from '@/lib/prisma'
 import { DEMO_READ_ONLY_MESSAGE, isDemoOwner } from '@/lib/demo'
+import { isDemoSession } from '@/lib/demo-org'
 import { requireOwner, resolveStaff } from '@/lib/session'
 import { getEventForOwner } from '@/lib/queries/events'
 import { ScheduleItemSchema } from '@/lib/validations/schedule'
@@ -68,7 +69,7 @@ export async function toggleScheduleItem(
   if (!user) return { error: 'No autorizado' }
   // The published schedule of the demo is part of what visitors come to see,
   // and the seeded staff code is public too, so the check is not owner-only.
-  if (isDemoOwner({ email: user.email ?? '' })) {
+  if (await isDemoSession(user)) {
     return { error: DEMO_READ_ONLY_MESSAGE }
   }
 

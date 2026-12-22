@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   signIn: vi.fn(),
   findUnique: vi.fn(),
+  staffFindUnique: vi.fn(),
   redirect: vi.fn(() => {
     throw Object.assign(new Error('NEXT_REDIRECT'), {
       digest: 'NEXT_REDIRECT;replace;/dashboard;307;',
@@ -16,7 +17,10 @@ const request = vi.hoisted(() => ({ ip: '203.0.113.7' }))
 
 vi.mock('@/auth', () => ({ signIn: mocks.signIn, signOut: vi.fn() }))
 vi.mock('@/lib/prisma', () => ({
-  default: { user: { findUnique: mocks.findUnique } },
+  default: {
+    user: { findUnique: mocks.findUnique },
+    staff: { findUnique: mocks.staffFindUnique },
+  },
 }))
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }))
 vi.mock('next-auth', () => ({
@@ -33,7 +37,7 @@ import {
   retryAfterSeconds,
 } from '@/lib/rate-limit'
 import { PUBLIC_SIGNUP_DISABLED_MESSAGE } from '@/lib/signup'
-import { loginOrganizer, registerOrganizer } from './auth'
+import { loginOrganizer, loginStaff, registerOrganizer } from './auth'
 
 const EMAIL = 'demo@event-roll.dev'
 const IP = '203.0.113.7'
@@ -53,6 +57,8 @@ beforeEach(() => {
   clearFailures(IP_KEY)
   clearFailures(`ip:${OTHER_IP}`)
   clearFailures(`register:${IP}`)
+  clearFailures(`staff-ip:${IP}`)
+  clearFailures(`staff-ip:${OTHER_IP}`)
 })
 
 describe('organizer login failure counter', () => {
@@ -119,6 +125,20 @@ describe('per-IP throttle', () => {
 
     expect(blocked.error).toContain('Demasiados intentos')
     expect(mocks.signIn).toHaveBeenCalledTimes(5)
+  })
+})
+
+describe('staff code throttle', () => {
+  it('blocks rotating guessed codes from the same address', async () => {
+    mocks.staffFindUnique.mockResolvedValue(null)
+
+    for (let index = 0; index < 8; index += 1) {
+      await loginStaff({ code: `STF-AAAAAA${index}0` })
+    }
+    const blocked = await loginStaff({ code: 'STF-BBBBBB00' })
+
+    expect(blocked.error).toContain('Demasiados intentos')
+    expect(mocks.staffFindUnique).toHaveBeenCalledTimes(8)
   })
 })
 

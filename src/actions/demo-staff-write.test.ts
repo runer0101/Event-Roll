@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   guestUpdate: vi.fn(),
   itemFindFirst: vi.fn(),
   itemUpdate: vi.fn(),
+  organizationFindUnique: vi.fn(),
 }))
 
 vi.mock('@/auth', () => ({ auth: mocks.auth }))
@@ -21,6 +22,7 @@ vi.mock('@/lib/prisma', () => ({
       findFirst: mocks.itemFindFirst,
       update: mocks.itemUpdate,
     },
+    organization: { findUnique: mocks.organizationFindUnique },
   },
 }))
 
@@ -32,11 +34,13 @@ import { toggleScheduleItem } from './schedule'
  * The demo organizer credentials are public, but so is the coordinating staff
  * account the seed creates. A read-only demo has to hold for staff sessions
  * too, not only when the visitor signed in as the owner.
+ *
+ * The real staff session carries no email (the staff JWT has no email claim),
+ * so the demo check resolves the organization's owner from the database.
  */
 const DEMO_STAFF = {
   userId: 'u2',
   name: 'Coordinación',
-  email: 'demo@event-roll.dev',
   role: 'STAFF',
   organizationId: 'o1',
   staffId: 's1',
@@ -47,6 +51,9 @@ const DEMO_STAFF = {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.auth.mockResolvedValue({ user: DEMO_STAFF })
+  mocks.organizationFindUnique.mockResolvedValue({
+    owner: { email: 'demo@event-roll.dev' },
+  })
   mocks.getActiveStaff.mockResolvedValue({
     id: 's1',
     eventId: 'e1',
@@ -72,5 +79,16 @@ describe('demo staff sessions are read-only too', () => {
 
     expect(result).toEqual({ error: DEMO_READ_ONLY_MESSAGE })
     expect(mocks.itemUpdate).not.toHaveBeenCalled()
+  })
+
+  it('lets a staff session from a real organization edit guests', async () => {
+    mocks.organizationFindUnique.mockResolvedValue({
+      owner: { email: 'cliente@ejemplo.com' },
+    })
+
+    const result = await updateGuest('g1', { name: 'Nombre cambiado', plusOnes: 0 })
+
+    expect(result).not.toEqual({ error: DEMO_READ_ONLY_MESSAGE })
+    expect(mocks.guestUpdate).toHaveBeenCalled()
   })
 })

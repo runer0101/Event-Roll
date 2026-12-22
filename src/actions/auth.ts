@@ -44,8 +44,11 @@ function ownerKey(email: string): string {
   return `owner:${email}`
 }
 
-function staffKey(code: string): string {
-  return `staff:${code}`
+// The staff code is the secret being guessed, so the bucket cannot be keyed by
+// the attempted code: every guess would earn a fresh allowance. Key it by the
+// source address, with its own tighter limit.
+function staffKey(ip: string): string {
+  return `staff-ip:${ip}`
 }
 
 // Signup keeps its own bucket so failed logins never lock an honest registration.
@@ -143,7 +146,7 @@ export async function loginStaff(input: unknown): Promise<ActionResult> {
   const ipWait = retryAfterSeconds(ipKey(ip), IP_ATTEMPT_LIMIT)
   if (ipWait > 0) return { error: tooManyAttemptsMessage(ipWait) }
 
-  const key = staffKey(parsed.data.code)
+  const key = staffKey(ip)
   const wait = retryAfterSeconds(key, STAFF_ATTEMPT_LIMIT)
   if (wait > 0) return { error: tooManyAttemptsMessage(wait) }
 

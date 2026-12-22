@@ -4,6 +4,7 @@ import { revalidateEvent } from '@/lib/revalidate'
 import { auth } from '@/auth'
 import prisma from '@/lib/prisma'
 import { DEMO_READ_ONLY_MESSAGE, isDemoOwner } from '@/lib/demo'
+import { isDemoSession } from '@/lib/demo-org'
 import { requireOwner, resolveStaff } from '@/lib/session'
 import { getEventForOwner } from '@/lib/queries/events'
 import { guestDedupeKey } from '@/lib/guests'
@@ -73,7 +74,7 @@ export async function updateGuest(
   if (!user) return { error: 'No autorizado' }
   // Not only the owner: the seed also publishes a coordinating staff code,
   // so a demo staff session must be refused just the same.
-  if (isDemoOwner({ email: user.email ?? '' })) {
+  if (await isDemoSession(user)) {
     return { error: DEMO_READ_ONLY_MESSAGE }
   }
 
